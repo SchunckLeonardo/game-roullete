@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎮 Game Roulette</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #0a0a0f;
+    --bg-card: #12121a;
+    --accent-cyan: #00f0ff;
+    --accent-magenta: #ff00aa;
+    --accent-yellow: #ffe600;
+    --accent-green: #00ff88;
+    --text-primary: #e8e8f0;
+    --text-muted: #6a6a8a;
+    --glow-cyan: 0 0 30px rgba(0, 240, 255, 0.3);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg-deep); color: var(--text-primary);
+    font-family: 'Outfit', sans-serif; min-height: 100vh; overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 20% 0%, rgba(0,240,255,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 100%, rgba(255,0,170,0.06) 0%, transparent 50%),
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.008) 2px, rgba(255,255,255,0.008) 4px);
+    pointer-events: none; z-index: 0;
+  }
+  .container { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 40px 24px 80px; }
+  .header { text-align: center; margin-bottom: 48px; animation: fadeDown .8s ease-out; }
+  .header h1 {
+    font-family: 'Bebas Neue', sans-serif; font-size: clamp(3rem, 8vw, 5.5rem);
+    letter-spacing: 4px; line-height: 1;
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    filter: drop-shadow(0 0 20px rgba(0,240,255,0.2));
+  }
+  .header p { font-size: 1.05rem; color: var(--text-muted); margin-top: 8px; font-weight: 300; letter-spacing: 1px; }
+
+  .api-setup { text-align: center; margin-bottom: 32px; animation: fadeUp .6s ease-out; }
+  .api-setup.hidden { display: none; }
+  .api-input-row { display: flex; gap: 10px; max-width: 500px; margin: 0 auto; }
+  .api-input-row input {
+    flex: 1; background: var(--bg-card); border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-primary); padding: 12px 16px; border-radius: 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: .85rem; outline: none; transition: border-color .3s;
+  }
+  .api-input-row input:focus { border-color: var(--accent-cyan); }
+  .api-input-row input::placeholder { color: var(--text-muted); }
+  .api-input-row button {
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+    border: none; color: var(--bg-deep); font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem; letter-spacing: 2px; padding: 12px 24px; border-radius: 12px;
+    cursor: pointer; transition: transform .2s, box-shadow .2s; white-space: nowrap;
+  }
+  .api-input-row button:hover { transform: scale(1.03); box-shadow: 0 0 20px rgba(0,240,255,0.2); }
+  .api-hint { font-size: .8rem; color: var(--text-muted); margin-top: 10px; }
+  .api-hint a { color: var(--accent-cyan); text-decoration: none; }
+
+  .api-status { display: none; align-items: center; justify-content: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: .75rem; color: var(--accent-green); margin-bottom: 8px; }
+  .api-status.visible { display: flex; }
+  .api-status .change-key { color: var(--text-muted); cursor: pointer; text-decoration: underline; margin-left: 8px; }
+  .api-status .change-key:hover { color: var(--accent-cyan); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 40px; animation: fadeUp .8s ease-out .15s both; }
+  .filters.disabled { opacity: .3; pointer-events: none; }
+  .filter-btn {
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); color: var(--text-muted);
+    padding: 8px 18px; border-radius: 100px; font-family: 'JetBrains Mono', monospace;
+    font-size: .75rem; cursor: pointer; transition: all .3s ease; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .filter-btn:hover { border-color: rgba(0,240,255,0.3); color: var(--accent-cyan); }
+  .filter-btn.active {
+    background: linear-gradient(135deg, rgba(0,240,255,0.15), rgba(255,0,170,0.15));
+    border-color: var(--accent-cyan); color: var(--accent-cyan); box-shadow: var(--glow-cyan);
+  }
+
+  .spin-section { text-align: center; margin-bottom: 48px; animation: fadeUp .8s ease-out .3s both; }
+  .spin-btn {
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+    border: none; color: var(--bg-deep); font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem; letter-spacing: 3px; padding: 18px 56px; border-radius: 100px;
+    cursor: pointer; transition: all .3s ease;
+    box-shadow: 0 0 40px rgba(0,240,255,0.2), 0 0 80px rgba(255,0,170,0.1);
+  }
+  .spin-btn:hover { transform: scale(1.05); box-shadow: 0 0 60px rgba(0,240,255,0.35), 0 0 120px rgba(255,0,170,0.2); }
+  .spin-btn:active { transform: scale(.97); }
+  .spin-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .spin-btn.spinning { animation: pulse .15s ease-in-out 6; }
+
+  .card-area { perspective: 1000px; min-height: 340px; display: flex; align-items: center; justify-content: center; }
+  .game-card {
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px;
+    width: 100%; max-width: 680px; position: relative; overflow: hidden;
+    opacity: 0; transform: translateY(30px) rotateX(10deg);
+    transition: all .6s cubic-bezier(.23,1,.32,1);
+  }
+  .game-card.visible { opacity: 1; transform: translateY(0) rotateX(0); }
+  .game-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta), var(--accent-yellow)); z-index: 2;
+  }
+  .card-image { width: 100%; height: 220px; object-fit: cover; display: block; opacity: .75; transition: opacity .3s; }
+  .game-card:hover .card-image { opacity: .9; }
+  .card-image-placeholder {
+    width: 100%; height: 220px;
+    background: linear-gradient(135deg, rgba(0,240,255,0.05), rgba(255,0,170,0.05));
+    display: flex; align-items: center; justify-content: center; font-size: 3rem;
+  }
+  .card-body { padding: 28px 32px 32px; }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .game-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(1.8rem,4vw,2.6rem); letter-spacing: 2px; line-height: 1.1; flex: 1; }
+  .game-metacritic {
+    font-family: 'JetBrains Mono', monospace; font-size: .9rem; font-weight: 700;
+    padding: 6px 12px; border-radius: 8px; flex-shrink: 0; text-align: center; min-width: 44px;
+  }
+  .mc-green { background: rgba(0,255,136,0.15); color: var(--accent-green); border: 1px solid rgba(0,255,136,0.3); }
+  .mc-yellow { background: rgba(255,230,0,0.15); color: var(--accent-yellow); border: 1px solid rgba(255,230,0,0.3); }
+  .mc-red { background: rgba(255,60,60,0.15); color: #ff5555; border: 1px solid rgba(255,60,60,0.3); }
+  .mc-none { background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.1); }
+  .game-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .tag {
+    font-family: 'JetBrains Mono', monospace; font-size: .65rem; text-transform: uppercase;
+    letter-spacing: 1px; padding: 4px 10px; border-radius: 100px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); white-space: nowrap;
+  }
+  .tag.genre { color: var(--accent-cyan); border-color: rgba(0,240,255,0.2); }
+  .tag.platform { color: var(--accent-magenta); border-color: rgba(255,0,170,0.2); }
+  .tag.year { color: var(--accent-yellow); border-color: rgba(255,230,0,0.2); }
+  .game-footer {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  .game-rating { display: flex; align-items: center; gap: 6px; }
+  .star { color: var(--accent-yellow); font-size: 1rem; }
+  .star.empty { opacity: .2; }
+  .rating-num { font-family: 'JetBrains Mono', monospace; font-size: .85rem; color: var(--accent-yellow); margin-left: 4px; }
+  .playtime { font-family: 'JetBrains Mono', monospace; font-size: .8rem; color: var(--text-muted); }
+  .game-link {
+    display: inline-block; margin-top: 16px; font-family: 'JetBrains Mono', monospace;
+    font-size: .75rem; color: var(--accent-cyan); text-decoration: none; letter-spacing: 1px;
+    text-transform: uppercase; transition: color .2s;
+  }
+  .game-link:hover { color: var(--accent-magenta); }
+
+  .loading { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .spinner { width: 48px; height: 48px; border: 3px solid rgba(255,255,255,0.06); border-top-color: var(--accent-cyan); border-radius: 50%; animation: spinAnim .8s linear infinite; }
+  .loading p { color: var(--text-muted); font-size: .9rem; }
+
+  .error-msg { text-align: center; padding: 24px; background: rgba(255,60,60,0.08); border: 1px solid rgba(255,60,60,0.2); border-radius: 16px; color: #ff5555; font-size: .9rem; }
+  .error-msg .retry-btn {
+    display: inline-block; margin-top: 12px; padding: 8px 20px;
+    background: rgba(255,60,60,0.15); border: 1px solid rgba(255,60,60,0.3); border-radius: 100px;
+    color: #ff5555; font-family: 'JetBrains Mono', monospace; font-size: .75rem;
+    cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+  }
+
+  .counter { text-align: center; margin-top: 32px; font-family: 'JetBrains Mono', monospace; font-size: .75rem; color: var(--text-muted); }
+  .counter span { color: var(--accent-cyan); }
+
+  .history { margin-top: 48px; }
+  .history.hidden { display: none; }
+  .history-title {
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; letter-spacing: 2px;
+    color: var(--text-muted); margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .history-title::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.06); }
+  .history-list { display: flex; flex-direction: column; gap: 8px; }
+  .history-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,0.04); border-radius: 12px;
+    animation: slideIn .4s ease-out; cursor: pointer; transition: border-color .2s;
+  }
+  .history-item:hover { border-color: rgba(0,240,255,0.15); }
+  .history-item img { width: 48px; height: 36px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+  .history-item .h-placeholder { width: 48px; height: 36px; border-radius: 6px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+  .history-item .h-name { flex: 1; font-weight: 600; font-size: .9rem; }
+  .history-item .h-genre { font-family: 'JetBrains Mono', monospace; font-size: .65rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; }
+
+  .empty-state { text-align: center; padding: 80px 20px; }
+  .empty-state .icon { font-size: 4rem; margin-bottom: 16px; animation: float 3s ease-in-out infinite; }
+  .empty-state p { color: var(--text-muted); font-size: 1rem; font-weight: 300; }
+
+  .attribution { text-align: center; margin-top: 48px; font-family: 'JetBrains Mono', monospace; font-size: .65rem; color: var(--text-muted); }
+  .attribution a { color: var(--accent-cyan); text-decoration: none; }
+
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  @keyframes spinAnim { to { transform: rotate(360deg); } }
+
+  @media (max-width: 600px) {
+    .container { padding: 24px 16px 60px; }
+    .card-body { padding: 24px 20px 28px; }
+    .card-top { flex-direction: column; }
+    .api-input-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="header">
+    <h1>Game Roulette</h1>
+    <p>Sem ideia do que jogar? Deixa o destino escolher.</p>
+  </header>
+
+  <div class="api-setup" id="apiSetup">
+    <div class="api-input-row">
+      <input type="text" id="apiKeyInput" placeholder="Cole sua RAWG API Key aqui..." />
+      <button onclick="saveApiKey()">CONECTAR</button>
+    </div>
+    <p class="api-hint">Pegue sua chave grátis em <a href="https://rawg.io/apidocs" target="_blank">rawg.io/apidocs</a></p>
+  </div>
+
+  <div class="api-status" id="apiStatus">
+    <span>✓ API CONECTADA</span>
+    <span class="change-key" onclick="showApiSetup()">trocar chave</span>
+  </div>
+
+  <div class="filters disabled" id="filters"></div>
+
+  <div class="spin-section">
+    <button class="spin-btn" id="spinBtn" onclick="spin()" disabled>GIRAR A ROLETA</button>
+  </div>
+
+  <div class="card-area" id="cardArea">
+    <div class="empty-state">
+      <div class="icon">🎰</div>
+      <p>Conecte sua API Key e gire a roleta</p>
+    </div>
+  </div>
+
+  <div class="counter" id="counter"></div>
+
+  <div class="history hidden" id="historySection">
+    <div class="history-title">Últimos sorteados</div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <div class="attribution">Dados por <a href="https://rawg.io" target="_blank">RAWG.io</a></div>
+</div>
+
+<script>
+const API_BASE = 'https://api.rawg.io/api';
+let API_KEY = '';
+
+const GENRE_MAP = {
+  4:'Action', 51:'Indie', 3:'Adventure', 5:'RPG', 10:'Strategy',
+  2:'Shooter', 40:'Casual', 14:'Simulation', 7:'Puzzle', 11:'Arcade',
+  83:'Platformer', 1:'Racing', 59:'MMO', 15:'Sports', 6:'Fighting', 19:'Family'
+};
+
+let activeGenre = null;
+let historyList = [];
+let spinsCount = 0;
+let isSpinning = false;
+let cachedPageCounts = {};
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) return;
+  API_KEY = key;
+  localStorage.setItem('rawg_api_key', key);
+  activateApp();
+}
+
+function showApiSetup() {
+  document.getElementById('apiSetup').classList.remove('hidden');
+  document.getElementById('apiStatus').classList.remove('visible');
+}
+
+function activateApp() {
+  document.getElementById('apiSetup').classList.add('hidden');
+  document.getElementById('apiStatus').classList.add('visible');
+  document.getElementById('filters').classList.remove('disabled');
+  document.getElementById('spinBtn').disabled = false;
+  const e = document.querySelector('.empty-state p');
+  if (e) e.textContent = 'Aperte o botão e descubra seu próximo jogo';
+}
+
+function buildFilters() {
+  const el = document.getElementById('filters');
+  const allBtn = document.createElement('button');
+  allBtn.className = 'filter-btn active'; allBtn.textContent = 'Todos';
+  allBtn.onclick = () => {
+    activeGenre = null;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    allBtn.classList.add('active');
+  };
+  el.appendChild(allBtn);
+
+  Object.entries(GENRE_MAP).sort((a,b)=>a[1].localeCompare(b[1])).forEach(([id, name]) => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn'; btn.textContent = name;
+    btn.onclick = () => {
+      if (activeGenre === id) { activeGenre = null; btn.classList.remove('active'); allBtn.classList.add('active'); }
+      else { activeGenre = id; document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
+    };
+    el.appendChild(btn);
+  });
+}
+
+async function fetchRandomGame() {
+  const params = new URLSearchParams({ key: API_KEY, page_size: '20', ordering: '-rating', metacritic: '50,100' });
+  if (activeGenre) params.set('genres', activeGenre);
+  const ck = activeGenre || 'all';
+
+  if (!cachedPageCounts[ck]) {
+    const r = await fetch(API_BASE + '/games?' + params + '&page=1');
+    if (!r.ok) throw new Error('API error: ' + r.status);
+    const d = await r.json();
+    cachedPageCounts[ck] = Math.ceil(Math.min(d.count, 10000) / 20);
+  }
+
+  const maxP = Math.min(cachedPageCounts[ck], 250);
+  params.set('page', Math.floor(Math.random() * maxP) + 1);
+  const res = await fetch(API_BASE + '/games?' + params);
+  if (!res.ok) throw new Error('API error: ' + res.status);
+  const data = await res.json();
+  if (!data.results || !data.results.length) throw new Error('Nenhum jogo encontrado');
+  return data.results[Math.floor(Math.random() * data.results.length)];
+}
+
+function mcClass(s) { if (!s) return 'mc-none'; if (s>=75) return 'mc-green'; if (s>=50) return 'mc-yellow'; return 'mc-red'; }
+function stars(r) { const f=Math.round(r||0); return Array.from({length:5},(_,i)=>'<span class="star '+(i<f?'':'empty')+'">★</span>').join(''); }
+function platNames(p) {
+  if (!p) return '';
+  const m={pc:'PC',playstation5:'PS5',playstation4:'PS4','xbox-one':'Xbox One','xbox-series-x':'Xbox Series','nintendo-switch':'Switch',linux:'Linux',macos:'macOS',ios:'iOS',android:'Android',web:'Web'};
+  const s=p.map(x=>m[x.platform.slug]||x.platform.name).slice(0,4);
+  return s.join(', ')+(p.length>4?'...':'');
+}
+
+function renderCard(g) {
+  const img = g.background_image
+    ? '<img class="card-image" src="'+g.background_image+'" alt="'+g.name+'" onerror="this.outerHTML=\'<div class=card-image-placeholder>🎮</div>\'" />'
+    : '<div class="card-image-placeholder">🎮</div>';
+  const genres = (g.genres||[]).map(x=>'<span class="tag genre">'+x.name+'</span>').join('');
+  const plats = platNames(g.platforms);
+  const year = g.released ? g.released.split('-')[0] : '?';
+  const pt = g.playtime ? '<div class="playtime">⏱ ~'+g.playtime+'h</div>' : '';
+  const link = g.slug ? '<a class="game-link" href="https://rawg.io/games/'+g.slug+'" target="_blank">Ver no RAWG →</a>' : '';
+
+  return '<div class="game-card" id="gameCard">'+img+
+    '<div class="card-body"><div class="card-top"><div class="game-title">'+g.name+'</div>'+
+    '<div class="game-metacritic '+mcClass(g.metacritic)+'">'+(g.metacritic||'—')+'</div></div>'+
+    '<div class="game-meta">'+genres+(plats?'<span class="tag platform">'+plats+'</span>':'')+
+    '<span class="tag year">'+year+'</span></div>'+
+    '<div class="game-footer"><div class="game-rating">'+stars(g.rating)+
+    '<span class="rating-num">'+(g.rating?g.rating.toFixed(1):'—')+'</span></div>'+pt+'</div>'+link+'</div></div>';
+}
+
+function showLoading() {
+  const msgs=['Vasculhando 500k+ jogos...','Consultando os oráculos do gaming...','Girando a roleta cósmica...','Invocando recomendação aleatória...','Rolando os dados do destino...'];
+  document.getElementById('cardArea').innerHTML='<div class="loading"><div class="spinner"></div><p>'+msgs[Math.floor(Math.random()*msgs.length)]+'</p></div>';
+}
+
+function showError(msg) {
+  document.getElementById('cardArea').innerHTML='<div class="error-msg">'+msg+'<br><button class="retry-btn" onclick="spin()">Tentar novamente</button></div>';
+}
+
+async function spin() {
+  if (!API_KEY || isSpinning) return;
+  isSpinning = true;
+  const btn = document.getElementById('spinBtn');
+  btn.classList.add('spinning'); btn.disabled = true;
+  showLoading();
+
+  try {
+    const game = await fetchRandomGame();
+    document.getElementById('cardArea').innerHTML = renderCard(game);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const c=document.getElementById('gameCard'); if(c) c.classList.add('visible');
+    }));
+
+    historyList.unshift(game);
+    if (historyList.length > 10) historyList.pop();
+    spinsCount++;
+    document.getElementById('counter').innerHTML = '<span>'+spinsCount+'</span> giro'+(spinsCount>1?'s':'');
+
+    if (historyList.length > 1) {
+      document.getElementById('historySection').classList.remove('hidden');
+      document.getElementById('historyList').innerHTML = historyList.slice(1).map(function(g){
+        var thumb = g.background_image ? '<img src="'+g.background_image+'" alt="" />' : '<div class="h-placeholder">🎮</div>';
+        var genre = (g.genres||[])[0] ? g.genres[0].name : '';
+        return '<div class="history-item" onclick="window.open(\'https://rawg.io/games/'+g.slug+'\',\'_blank\')">'+thumb+'<span class="h-name">'+g.name+'</span><span class="h-genre">'+genre+'</span></div>';
+      }).join('');
+    }
+  } catch(err) {
+    console.error(err);
+    var msg = 'Erro ao buscar jogo. Verifique sua API Key.';
+    if (String(err).indexOf('401') > -1) msg = 'API Key inválida. Verifique e tente novamente.';
+    if (String(err).indexOf('429') > -1) msg = 'Limite de requisições atingido. Aguarde um momento.';
+    showError(msg);
+  } finally {
+    isSpinning = false; btn.classList.remove('spinning'); btn.disabled = false;
+  }
+}
+
+buildFilters();
+var saved = localStorage.getItem('rawg_api_key');
+if (saved) { API_KEY = saved; document.getElementById('apiKeyInput').value = saved; activateApp(); }
+
+document.addEventListener('keydown', function(e) {
+  if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); spin(); }
+});
+</script>
+</body>
+</html>
